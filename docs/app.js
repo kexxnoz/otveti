@@ -12,11 +12,14 @@ const state = {
   index: null,
   chunkFile: '',
   chunkRecords: [],
+  allRecords: [],
+  allRecordsPromise: null,
   ticket: '',
   search: '',
   sort: 'asc',
   allTickets: [],
   chunkCache: new Map(),
+  searchRequestId: 0,
 };
 
 const appEl = document.querySelector('#app');
@@ -42,6 +45,10 @@ function currentChunkMeta() {
   return state.index.chunks.find((chunk) => chunk.file === state.chunkFile) || null;
 }
 
+function isGlobalSearchActive() {
+  return state.search.trim().length > 0;
+}
+
 function buildAllTickets(index) {
   const tickets = [];
   for (const chunk of index.chunks) {
@@ -64,8 +71,12 @@ function findChunkForTicket(ticketNumber) {
 
 function filteredRecords() {
   const query = state.search.trim().toLowerCase();
-  return state.chunkRecords.filter((row) => {
-    const byTicket = state.ticket === 'all' || String(row.ticket) === state.ticket;
+  const sourceRecords = isGlobalSearchActive() ? state.allRecords : state.chunkRecords;
+
+  return sourceRecords.filter((row) => {
+    const byTicket = isGlobalSearchActive()
+      ? true
+      : state.ticket === 'all' || String(row.ticket) === state.ticket;
     const haystack = `${row.question}\n${row.correct_answer}`.toLowerCase();
     const byQuery = !query || haystack.includes(query);
     return byTicket && byQuery;
@@ -150,6 +161,12 @@ function renderTicketOptions() {
   ticketFilterEl.value = state.ticket;
 }
 
+function syncControlState() {
+  const globalSearch = isGlobalSearchActive();
+  chunkFilterEl.disabled = globalSearch;
+  ticketFilterEl.disabled = globalSearch;
+}
+
 function createQuestionCard(row) {
   const fragment = template.content.cloneNode(true);
   fragment.querySelector('.ticket-chip').textContent = `Билет ${row.ticket}`;
@@ -162,16 +179,24 @@ function createQuestionCard(row) {
 function renderContent() {
   const chunkMeta = currentChunkMeta();
   const rows = filteredRecords();
-  const limitedRows = state.ticket === 'all' ? rows.slice(0, MAX_RENDERED_ROWS) : rows;
+  const globalSearch = isGlobalSearchActive();
+  const shouldLimit = globalSearch || state.ticket === 'all';
+  const limitedRows = shouldLimit ? rows.slice(0, MAX_RENDERED_ROWS) : rows;
   const groups = groupedRecords(limitedRows);
 
-  if (!chunkMeta) {
+  syncControlState();
+
+  if (!chunkMeta && !globalSearch) {
     appEl.innerHTML = '<div class="loading-card">Загрузка диапазона...</div>';
     summaryTextEl.textContent = 'Подготовка данных...';
     return;
   }
 
-  if (state.ticket === 'all' && rows.length > MAX_RENDERED_ROWS) {
+  if (globalSearch && rows.length > MAX_RENDERED_ROWS) {
+    summaryTextEl.textContent = `Глобальный поиск по всем ${state.index.total_records.toLocaleString('ru-RU')} вопросам. Найдено ${rows.length.toLocaleString('ru-RU')}, показаны первые ${MAX_RENDERED_ROWS}.`;
+  } else if (globalSearch) {
+    summaryTextEl.textContent = `Глобальный поиск по всем вопросам. Найдено ${rows.length.toLocaleString('ru-RU')} результатов.`;
+  } else if (state.ticket === 'all' && rows.length > MAX_RENDERED_ROWS) {
     summaryTextEl.textContent = `Диапазон ${chunkMeta.start_ticket}-${chunkMeta.end_ticket}. Найдено ${rows.length.toLocaleString('ru-RU')} вопросов, показаны первые ${MAX_RENDERED_ROWS}.`;
   } else if (state.ticket === 'all') {
     summaryTextEl.textContent = `Диапазон ${chunkMeta.start_ticket}-${chunkMeta.end_ticket}. Показано ${rows.length.toLocaleString('ru-RU')} вопросов.`;
@@ -180,7 +205,7 @@ function renderContent() {
   }
 
   if (!rows.length) {
-    appEl.innerHTML = '<div class="empty-card">Ничего не найдено. Попробуйте выбрать другой билет, диапазон или изменить текст поиска.</div>';
+    appEl.innerHTML = '<div class="empty-card">Ничего не найдено. Попробуйте изменить текст поиска или очистить строку поиска.</div>';
     return;
   }
 
@@ -220,6 +245,45 @@ async function fetchJson(url) {
   return response.json();
 }
 
+async function getChunkRecords(chunkFile) {
+  let payload = state.chunkCache.get(chunkFile);
+  if (payload) {
+    return payload;
+  }
+
+  payload = await fetchJson(`${CHUNKS_BASE_URL}${chunkFile}`);
+  if (!Array.isArray(payload)) {
+    throw new Error('Файл чанка имеет неожиданный формат');
+  }
+
+  state.chunkCache.set(chunkFile, payload);
+  return payload;
+}
+
+async function ensureAllRecordsLoaded() {
+  if (state.allRecords.length) {
+    return;
+  }
+
+  if (state.allRecordsPromise) {
+    await state.allRecordsPromise;
+    return;
+  }
+
+  setLoadingState('Загружаю все вопросы для глобального поиска...');
+  state.allRecordsPromise = Promise.all(
+    state.index.chunks.map((chunk) => getChunkRecords(chunk.file)),
+  ).then((chunkPayloads) => {
+    state.allRecords = chunkPayloads.flat();
+  });
+
+  try {
+    await state.allRecordsPromise;
+  } finally {
+    state.allRecordsPromise = null;
+  }
+}
+
 async function loadChunk(chunkFile, resetTicket = true) {
   if (!chunkFile) {
     return;
@@ -231,18 +295,11 @@ async function loadChunk(chunkFile, resetTicket = true) {
     ? `Загрузка диапазона ${chunkMeta.start_ticket}-${chunkMeta.end_ticket}...`
     : 'Загрузка диапазона...';
 
-  setLoadingState(loadingLabel);
-
-  let payload = state.chunkCache.get(chunkFile);
-  if (!payload) {
-    payload = await fetchJson(`${CHUNKS_BASE_URL}${chunkFile}`);
-    if (!Array.isArray(payload)) {
-      throw new Error('Файл чанка имеет неожиданный формат');
-    }
-    state.chunkCache.set(chunkFile, payload);
+  if (!isGlobalSearchActive()) {
+    setLoadingState(loadingLabel);
   }
 
-  state.chunkRecords = payload;
+  state.chunkRecords = await getChunkRecords(chunkFile);
   if (resetTicket) {
     state.ticket = '';
   }
@@ -277,6 +334,20 @@ async function handleTicketChange(nextValue) {
   renderContent();
 }
 
+async function handleSearchInput() {
+  state.search = searchInputEl.value;
+  const requestId = ++state.searchRequestId;
+
+  if (isGlobalSearchActive()) {
+    await ensureAllRecordsLoaded();
+    if (requestId !== state.searchRequestId) {
+      return;
+    }
+  }
+
+  renderContent();
+}
+
 function bindEvents() {
   chunkFilterEl.addEventListener('change', async () => {
     try {
@@ -294,9 +365,12 @@ function bindEvents() {
     }
   });
 
-  searchInputEl.addEventListener('input', () => {
-    state.search = searchInputEl.value;
-    renderContent();
+  searchInputEl.addEventListener('input', async () => {
+    try {
+      await handleSearchInput();
+    } catch (error) {
+      showError(error);
+    }
   });
 
   sortOrderEl.addEventListener('change', () => {
