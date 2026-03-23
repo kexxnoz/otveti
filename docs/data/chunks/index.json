@@ -1,0 +1,78 @@
+{
+  "source": "D:\\pdd\\extracted_data\\questions.json",
+  "tickets_per_file": 1000,
+  "total_records": 99990,
+  "total_tickets": 9999,
+  "chunks": [
+    {
+      "start_ticket": 1,
+      "end_ticket": 1000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question1_1000.json"
+    },
+    {
+      "start_ticket": 1001,
+      "end_ticket": 2000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question1001_2000.json"
+    },
+    {
+      "start_ticket": 2001,
+      "end_ticket": 3000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question2001_3000.json"
+    },
+    {
+      "start_ticket": 3001,
+      "end_ticket": 4000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question3001_4000.json"
+    },
+    {
+      "start_ticket": 4001,
+      "end_ticket": 5000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question4001_5000.json"
+    },
+    {
+      "start_ticket": 5001,
+      "end_ticket": 6000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question5001_6000.json"
+    },
+    {
+      "start_ticket": 6001,
+      "end_ticket": 7000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question6001_7000.json"
+    },
+    {
+      "start_ticket": 7001,
+      "end_ticket": 8000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question7001_8000.json"
+    },
+    {
+      "start_ticket": 8001,
+      "end_ticket": 9000,
+      "ticket_count": 1000,
+      "record_count": 10000,
+      "file": "question8001_9000.json"
+    },
+    {
+      "start_ticket": 9001,
+      "end_ticket": 9999,
+      "ticket_count": 999,
+      "record_count": 9990,
+      "file": "question9001_9999.json"
+    }
+  ]
+}

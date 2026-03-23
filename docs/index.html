@@ -1,0 +1,89 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="pdd-data-base" content="./data/chunks/">
+  <title>ПДД 2026. Вопросы и ответы</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Локальный просмотр извлечённых данных</p>
+        <h1>Вопросы ПДД</h1>
+        <p class="hero-copy">
+          Только текст вопросов и правильные ответы без изображений. Данные загружаются из локального JSON.
+        </p>
+      </div>
+      <div class="hero-panel">
+        <div class="hero-metric">
+          <span class="metric-label">Вопросов</span>
+          <strong id="metric-total">...</strong>
+        </div>
+        <div class="hero-metric">
+          <span class="metric-label">Билетов</span>
+          <strong id="metric-tickets">...</strong>
+        </div>
+        <div class="hero-metric">
+          <span class="metric-label">Режим</span>
+          <strong id="metric-mode">Только текст</strong>
+        </div>
+      </div>
+    </header>
+
+    <section class="controls">
+      <label class="field">
+        <span>Диапазон</span>
+        <select id="chunk-filter">
+          <option value="">Загрузка диапазонов...</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Билет</span>
+        <select id="ticket-filter">
+          <option value="">Сначала выберите диапазон</option>
+        </select>
+      </label>
+
+      <label class="field field-grow">
+        <span>Поиск</span>
+        <input id="search-input" type="search" placeholder="Текст вопроса или правильного ответа">
+      </label>
+
+      <label class="field">
+        <span>Порядок</span>
+        <select id="sort-order">
+          <option value="asc">По возрастанию</option>
+          <option value="desc">По убыванию</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="summary-bar">
+      <div id="summary-text">Загрузка данных...</div>
+      <button id="reset-button" type="button">Сбросить фильтры</button>
+    </section>
+
+    <main id="app" class="content">
+      <div class="loading-card">Загружаю индекс билетов...</div>
+    </main>
+  </div>
+
+  <template id="question-card-template">
+    <article class="question-card">
+      <div class="card-head">
+        <span class="ticket-chip"></span>
+        <span class="question-chip"></span>
+      </div>
+      <h3 class="question-text"></h3>
+      <p class="answer-label">Правильный ответ</p>
+      <p class="answer-text"></p>
+    </article>
+  </template>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
